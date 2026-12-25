@@ -32,15 +32,16 @@ func (s *server) start(w http.ResponseWriter, r *http.Request) {
 		s.page(w, r, core.T(r, "auth.sign_in"), `
  <form method="post" action="/auth/start">{{template "csrf"}}<input type="hidden" name="join" value="{{.Join}}">
  <label>{{t "auth.country"}}<select name="country"><option value="+1">Canada +1</option><option value="+55">Brasil +55</option></select></label>
- <label>{{t "auth.phone"}}<input type="tel" required autocomplete="tel" name="phone" placeholder="613 555 0101"></label>
+ <label>{{t "auth.phone"}}<input type="tel" required autocomplete="tel" name="phone" {{if .Demo}}placeholder="613 555 0101"{{end}}></label>
  <label>{{t "account.display_name"}}<input name="name" maxlength="100" autocomplete="nickname"></label>
  <button class="btn">{{t "auth.send_code"}}</button></form>
- <p>{{t "auth.demo_numbers"}}</p>
- <ul><li>Xe +1 613 555 0101</li><li>Marina +1 613 555 0102</li><li>Lucas +1 613 555 0103</li></ul>`, data{"Join": r.URL.Query().Get("join")})
+ {{if .Demo}}<p>{{t "auth.demo_numbers"}}</p>
+ <ul><li>Xe +1 613 555 0101</li><li>Marina +1 613 555 0102</li><li>Lucas +1 613 555 0103</li></ul>{{end}}`, data{"Demo": s.inbox != nil, "Join": r.URL.Query().Get("join")})
 		return
 	}
 	n := normalize(r.FormValue("country"), r.FormValue("phone"))
-	if !s.otp.Start(n, remoteIP(r)) {
+	sid, ok := s.otp.Start(r.Context(), n, remoteIP(r), core.Locale(r))
+	if !ok {
 		http.Error(w, core.T(r, "auth.retry"), 400)
 		return
 	}
@@ -48,7 +49,7 @@ func (s *server) start(w http.ResponseWriter, r *http.Request) {
 	st.Cleanup()
 	s.DB.Delete(&SessionRef{}, "expires_at <= ?", time.Now())
 	auth, _ := st.New(r, "amigo")
-	auth.Values = map[any]any{"phone": n, "name": strings.TrimSpace(r.FormValue("name")), "join": r.FormValue("join")}
+	auth.Values = map[any]any{"sid": sid, "phone": n, "name": strings.TrimSpace(r.FormValue("name")), "join": r.FormValue("join")}
 	if auth.Save(r, w) != nil {
 		deny(w, r)
 		return
@@ -68,7 +69,7 @@ func (s *server) verify(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" {
 		var code string
-		if net.ParseIP(remoteIP(r)).IsLoopback() {
+		if s.inbox != nil && net.ParseIP(remoteIP(r)).IsLoopback() {
 			code = s.inbox.read(phone)
 		}
 		s.page(w, r, core.T(r, "auth.verify"), `
@@ -79,7 +80,8 @@ func (s *server) verify(w http.ResponseWriter, r *http.Request) {
  <a href="/auth/start">{{t "auth.resend"}}</a>`, data{"Code": code})
 		return
 	}
-	if !s.otp.Verify(phone, remoteIP(r), r.FormValue("code")) {
+	sid, _ := auth.Values["sid"].(string)
+	if !s.otp.Verify(r.Context(), phone, remoteIP(r), sid, r.PostFormValue("code")) {
 		deny(w, r)
 		return
 	}

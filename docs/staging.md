@@ -74,3 +74,26 @@ is read-only for this check. The command exits nonzero on failure and never
 connects to the staging database. Allow enough temporary memory for the
 restored database and indexes. Check `docker compose logs backup` if backups
 are missing or the backup service is unhealthy.
+
+## Migrations and upgrades
+
+Use a fresh PostgreSQL database. The one-shot migrate service runs
+`/amigo migrate` under a transaction advisory lock. The application checks
+the migration history before accepting requests. If an applied file changes
+or the database has a newer schema, startup fails. Always append a new
+numbered SQL file and register it in internal/migrations. Never edit an
+applied migration.
+
+Before upgrading, take and verify a snapshot. Run the Compose startup
+command again to apply the new migrations. If migration fails, inspect
+`docker compose logs migrate` and correct the failure before retrying.
+The database transaction rolls back on failure. For a rollback after a
+successful migration, restore a verified compatible backup into a fresh
+database before starting the corresponding application version.
+
+Keep this stack private. The app trusts proxy headers on its unpublished
+HTTP port. Never publish port 8080 or attach untrusted containers to the
+Compose networks. Run one app instance. Restarting it clears pending
+challenges and rate limits. Signed-in sessions survive with the same key.
+Configure six-digit WhatsApp codes and verify English and Brazilian
+Portuguese delivery with authorized test numbers before inviting anyone.

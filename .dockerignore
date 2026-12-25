@@ -1,0 +1,12 @@
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/server/
+!cmd/server/*.go
+!internal/
+!internal/**
+**/*_test.go
+**/.env*
+**/secrets/
+**/*.db*

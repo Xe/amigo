@@ -1,8 +1,19 @@
 # Amigo
 
-A local family gift registry in Canadian dollars. The requester sees the same
+A family gift registry in Canadian dollars. The requester sees the same
 wish before and after someone buys it. Other shoppers can see that the gift is
 taken. Only the buyer can undo a purchase.
+
+## Run local HTTPS staging
+
+See [the staging guide](docs/staging.md) for Docker Compose, WhatsApp
+verification, versioned PostgreSQL migrations and scheduled backups.
+Use a fresh database. The migration command rejects existing unversioned
+demo schemas. Staging is private to this computer.
+
+Run `make test-staging` with Docker running and port 8443 free for a disposable
+test. It uses dummy credentials, checks the HTTPS login page and secure cookie,
+restores a backup offline and removes the test volumes. It sends no OTP.
 
 ## Run the demo
 
@@ -69,11 +80,11 @@ connection string to run the demo there.
 ## Boundaries
 
 The inbox exposes demo codes to anyone using the local app. Use fictional data
-and keep both listeners private. The server rejects non-development providers
-and environments. No external messages are sent. Buyers receive in-app alerts
+and keep both listeners private. The development server rejects external providers. No external messages are sent. Buyers receive in-app alerts
 for edits and withdrawals. Account erasure retains anonymous identifiers and
 purchase markers. Owners cannot erase their accounts while responsible for a group.
 
-Before hosting, implement verified delivery, durable session keys, reviewed
-versioned migrations, backups and restore tests. Review localization with a
-native speaker and complete accessibility and privacy reviews.
+Before hosting publicly, validate WhatsApp delivery with authorized test
+numbers, plan off-host encrypted backups, and review localization,
+accessibility and privacy. Use a single application instance for staging.
+Pending OTPs and rate limits are in memory and reset when it restarts.

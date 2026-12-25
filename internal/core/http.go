@@ -81,7 +81,7 @@ func (a *App) Handler() http.Handler {
 		}
 		if s.token == "" {
 			s.token = rand.Text()
-			http.SetCookie(w, &http.Cookie{Name: "csrf", Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+			http.SetCookie(w, &http.Cookie{Name: "csrf", Value: s.token, Path: "/", Secure: r.TLS != nil, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 		}
 		if a.Authenticate != nil {
 			s.user, s.profile = a.Authenticate(r)

@@ -2,7 +2,7 @@ name: amigo-staging
 
 x-app: &app
   build: .
-  image: amigo:staging
+  image: ${COMPOSE_PROJECT_NAME}:staging
   environment:
     APP_ENV: staging
     BASE_URL: https://localhost:8443

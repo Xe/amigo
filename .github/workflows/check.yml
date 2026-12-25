@@ -28,3 +28,4 @@ jobs:
         env:
           TEST_POSTGRES_DSN: postgres://postgres@127.0.0.1:5432/amigo_test?sslmode=disable
       - run: make build && git diff --exit-code
+      - run: make test-staging

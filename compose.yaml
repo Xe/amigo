@@ -1,0 +1,114 @@
+name: amigo-staging
+
+x-app: &app
+  build: .
+  image: amigo:staging
+  environment:
+    APP_ENV: staging
+    BASE_URL: https://localhost:8443
+    DATABASE_DRIVER: postgres
+    DATABASE_DSN: postgres://amigo:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/amigo?sslmode=disable
+    SESSION_KEY: ${SESSION_KEY:?Set SESSION_KEY}
+    TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:?Set TWILIO_ACCOUNT_SID}
+    TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:?Set TWILIO_AUTH_TOKEN}
+    TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID:?Set TWILIO_VERIFY_SERVICE_SID}
+    AUTH_PROVIDER: twilio
+    NOTIFICATION_PROVIDER: inapp
+    SEED_DEMO: "false"
+  read_only: true
+  security_opt: [no-new-privileges:true]
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: amigo
+      POSTGRES_DB: amigo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "amigo", "-d", "amigo"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    networks: [database]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    networks: [database, default]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:8443:8443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGDATABASE: amigo
+      PGUSER: amigo
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    networks: [database]
+    volumes:
+      - backups:/backups
+      - ./deploy/backup.sh:/backup.sh:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /backups -name '*.dump' -mtime -1 -print)\""]
+      interval: 1m
+      start_interval: 3s
+      start_period: 1m
+      timeout: 5s
+      retries: 2
+
+  restore-test:
+    image: postgres:17-alpine
+    profiles: [maintenance]
+    network_mode: none
+    user: postgres
+    entrypoint: ["/bin/sh", "/restore-test.sh"]
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    volumes:
+      - backups:/backups:ro
+      - ./deploy/restore-test.sh:/restore-test.sh:ro
+
+volumes:
+  database:
+  backups:
+  caddy-data:
+
+networks:
+  database:
+    internal: true

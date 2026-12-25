@@ -14,18 +14,43 @@ func notify(tx *gorm.DB, w *core.Wish, kind string) error {
 	return tx.Exec("INSERT INTO outboxes (id,buyer_id,purchase_id,kind,created_at,next_at,attempts) SELECT ?,buyer_id,id,?,?,?,0 FROM purchases WHERE wish_id = ? AND buyer_id <> ?", core.ID(), kind, now, now, w.ID, w.OwnerID).Error
 }
 
-// Run delivers buyer-only in-app alerts. Language is resolved at render time.
-func Run(ctx context.Context, db *gorm.DB) {
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-	for {
+// Run drains persisted work on startup, after edits and when retries fall due.
+// A single application replica owns this queue.
+func Run(ctx context.Context, db *gorm.DB, wake <-chan struct{}) {
+	db = db.WithContext(ctx)
+	for ctx.Err() == nil {
+		delay, err := drain(db)
+		if err != nil && ctx.Err() == nil {
+			slog.Warn("buyer alert delivery failed")
+			delay = time.Minute
+		}
+		var retry <-chan time.Time
+		if delay > 0 {
+			retry = time.After(delay)
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case now := <-ticker.C:
-			if err := deliver(db.WithContext(ctx), now.UTC()); err != nil && ctx.Err() == nil {
-				slog.Warn("buyer alert delivery failed")
-			}
+		case <-wake:
+		case <-retry:
+		}
+	}
+}
+
+func drain(db *gorm.DB) (time.Duration, error) {
+	for {
+		if err := deliver(db, time.Now().UTC()); err != nil {
+			return 0, err
+		}
+		var next []core.Outbox
+		if err := db.Select("next_at").Where("sent_at IS NULL").Order("next_at").Limit(1).Find(&next).Error; err != nil {
+			return 0, err
+		}
+		if len(next) == 0 {
+			return 0, nil
+		}
+		if delay := time.Until(next[0].NextAt); delay > 0 {
+			return delay, nil
 		}
 	}
 }

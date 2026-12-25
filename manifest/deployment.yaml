@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: amigo
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: amigo
+  template:
+    metadata:
+      labels:
+        app: amigo
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: peat-ca
+          configMap:
+            name: peat-ca
+      initContainers:
+        - name: migrate
+          image: &image ghcr.io/xe/amigo
+          args: ["migrate"]
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts: &certs
+            - name: peat-ca
+              mountPath: /etc/peat
+              readOnly: true
+          env:
+            - &stage
+              name: APP_ENV
+              value: staging
+            - &driver
+              name: DATABASE_DRIVER
+              value: postgres
+            - &database
+              name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: amigo-login
+                  key: url
+            - &root
+              name: PGSSLROOTCERT
+              value: /etc/peat/ca.crt
+      containers:
+        - name: amigo
+          image: *image
+          securityContext: *restricted
+          volumeMounts: *certs
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - *stage
+            - *driver
+            - *database
+            - *root
+            - name: BASE_URL
+              value: https://amigo.automuse.art
+            - name: AUTH_PROVIDER
+              value: twilio
+            - name: NOTIFICATION_PROVIDER
+              value: inapp
+            - name: SESSION_KEY
+              valueFrom:
+                secretKeyRef: {name: amigo-auth, key: SESSION_KEY}
+            - name: TWILIO_ACCOUNT_SID
+              valueFrom:
+                secretKeyRef: {name: amigo-auth, key: TWILIO_ACCOUNT_SID}
+            - name: TWILIO_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef: {name: amigo-auth, key: TWILIO_AUTH_TOKEN}
+            - name: TWILIO_VERIFY_SERVICE_SID
+              valueFrom:
+                secretKeyRef: {name: amigo-auth, key: TWILIO_VERIFY_SERVICE_SID}
+          readinessProbe:
+            httpGet: &probe
+              path: /healthz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: 127.0.0.1:8080
+          livenessProbe:
+            httpGet: *probe
+            periodSeconds: 30

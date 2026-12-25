@@ -142,3 +142,36 @@ func TestPostgresRace(t *testing.T) {
 		t.Fatalf("got %v and %v", x, y)
 	}
 }
+
+func TestOutboxWake(t *testing.T) {
+	owner, buyer, _, event, id := fixture(t)
+	wake := make(chan struct{}, 1)
+	owner.OutboxWake = wake
+	expectWake := func() {
+		t.Helper()
+		select {
+		case <-wake:
+		default:
+			t.Fatal("missing wake after commit")
+		}
+		delay, err := drain(owner.DB)
+		must(t, err)
+		if delay != 0 {
+			t.Fatalf("idle worker scheduled another query in %v", delay)
+		}
+	}
+	_, err := owner.Save(event, id, Input{Title: "Before"})
+	must(t, err)
+	expectWake()
+	must(t, buyer.Purchase(id))
+	_, err = owner.Save(event, id, Input{Title: "After"})
+	must(t, err)
+	expectWake()
+	card, err := buyer.Get(id)
+	must(t, err)
+	if card.Alert != "edited" {
+		t.Fatal("missing edit alert")
+	}
+	must(t, owner.Withdraw(id))
+	expectWake()
+}

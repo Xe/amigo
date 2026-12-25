@@ -49,7 +49,7 @@ func Register(a *core.App) {
 }
 
 func service(a *core.App, r *http.Request) registry.Service {
-	return registry.Service{DB: a.DB.WithContext(r.Context()), Viewer: core.Viewer(r).ID}
+	return registry.Service{OutboxWake: a.OutboxWake, DB: a.DB.WithContext(r.Context()), Viewer: core.Viewer(r).ID}
 }
 
 type board struct {

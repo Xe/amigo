@@ -44,7 +44,7 @@ func application(db *gorm.DB, c config) (*core.App, error) {
 			return nil, err
 		}
 	}
-	a := &core.App{Mux: http.NewServeMux(), DB: db}
+	a := &core.App{OutboxWake: make(chan struct{}, 1), Mux: http.NewServeMux(), DB: db}
 	if c.staging {
 		if err := platform.RegisterStaging(a, c.key, c.account, c.token, c.service); err != nil {
 			return nil, err
@@ -86,6 +86,10 @@ func run() error {
 	}
 	pool, _ := db.DB()
 	defer pool.Close()
+	if c.staging {
+		// Peat sleeps only after the last database session closes.
+		pool.SetConnMaxIdleTime(time.Minute)
+	}
 	if c.migrate {
 		if migrations.Apply(db) != nil {
 			return errors.New("schema migration failed")
@@ -103,7 +107,7 @@ func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	done := make(chan struct{})
-	go func() { defer close(done); registry.Run(ctx, db) }()
+	go func() { defer close(done); registry.Run(ctx, db, a.OutboxWake) }()
 	site := a.Handler()
 	servers := []*http.Server{
 		{Addr: c.addr, Handler: c.proxy(site)},

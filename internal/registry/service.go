@@ -13,8 +13,9 @@ import (
 
 // Service is scoped to the authenticated profile for one request.
 type Service struct {
-	DB     *gorm.DB
-	Viewer string
+	OutboxWake chan<- struct{}
+	DB         *gorm.DB
+	Viewer     string
 }
 
 func guarded(err error) error {
@@ -102,7 +103,7 @@ func (s Service) Save(event, id string, in Input) (string, error) {
 		return nil
 	}
 	if id != "" {
-		return id, s.mutate(id, false, save)
+		return id, s.afterEdit(s.mutate(id, false, save))
 	}
 	w := core.Wish{ID: core.ID(), EventID: event, OwnerID: s.Viewer, Currency: "CAD"}
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
@@ -114,8 +115,19 @@ func (s Service) Save(event, id string, in Input) (string, error) {
 	return w.ID, err
 }
 
+// Signal only after commit, irrespective of whether a buyer exists.
+func (s Service) afterEdit(err error) error {
+	if err == nil {
+		select {
+		case s.OutboxWake <- struct{}{}:
+		default:
+		}
+	}
+	return err
+}
+
 func (s Service) Withdraw(id string) error {
-	return s.mutate(id, false, func(tx *gorm.DB, w *core.Wish) error {
+	return s.afterEdit(s.mutate(id, false, func(tx *gorm.DB, w *core.Wish) error {
 		if w.OwnerID != s.Viewer {
 			return ErrDenied
 		}
@@ -123,7 +135,7 @@ func (s Service) Withdraw(id string) error {
 			return err
 		}
 		return notify(tx, w, "withdrawn")
-	})
+	}))
 }
 
 func (s Service) Purchase(id string) error {

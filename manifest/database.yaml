@@ -1,0 +1,7 @@
+apiVersion: peat.zabaca.com/v1alpha1
+kind: Database
+metadata:
+  name: amigo
+spec:
+  pgVersion: 18
+  idleAfter: 15m

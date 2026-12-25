@@ -73,6 +73,7 @@ type Purchase struct {
 	CreatedAt        time.Time
 }
 type App struct {
+	OutboxWake   chan struct{}
 	DB           *gorm.DB
 	Mux          *http.ServeMux
 	Page         func(http.ResponseWriter, *http.Request, string, templ.Component)

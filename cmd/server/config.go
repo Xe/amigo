@@ -37,7 +37,7 @@ func settings(args []string) (config, error) {
 		c.staging = true
 		c.addr = ":8080"
 		c.driver = os.Getenv("DATABASE_DRIVER")
-		c.dsn = os.Getenv("DATABASE_DSN")
+		c.dsn = env("DATABASE_URL", os.Getenv("DATABASE_DSN"))
 		if c.driver != "postgres" || c.dsn == "" || env("SEED_DEMO", "false") != "false" {
 			return c, errors.New("staging requires PostgreSQL and disabled fixtures")
 		}
@@ -65,8 +65,8 @@ func settings(args []string) (config, error) {
 	return c, nil
 }
 
-// Only Caddy can reach the unpublished staging listener from outside Compose.
-// Caddy replaces forwarded headers and terminates TLS.
+// Only the ingress proxy can reach the unpublished staging listener from outside Compose.
+// The proxy replaces forwarded headers and terminates TLS.
 func (c config) proxy(site http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !c.staging {

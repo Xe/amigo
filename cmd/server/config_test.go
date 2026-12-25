@@ -9,7 +9,7 @@ import (
 
 func TestStagingConfig(t *testing.T) {
 	good := map[string]string{
-		"APP_ENV": "staging", "BASE_URL": "https://localhost:8443",
+		"DATABASE_URL": "", "APP_ENV": "staging", "BASE_URL": "https://localhost:8443",
 		"AUTH_PROVIDER": "twilio", "NOTIFICATION_PROVIDER": "inapp", "DATABASE_DRIVER": "postgres",
 		"DATABASE_DSN": "postgres://localhost/amigo", "SESSION_KEY": strings.Repeat("ab", 32),
 		"TWILIO_ACCOUNT_SID": "AC" + strings.Repeat("0", 32), "TWILIO_AUTH_TOKEN": "fake",
@@ -22,6 +22,17 @@ func TestStagingConfig(t *testing.T) {
 	if err != nil || !c.staging || c.seed || c.host != "localhost:8443" {
 		t.Fatal("valid staging configuration rejected", err)
 	}
+	t.Run("Peat migration and app", func(t *testing.T) {
+		t.Setenv("DATABASE_DSN", "")
+		const dsn = "postgres://amigo.peat-db.svc/amigo?sslmode=verify-full"
+		t.Setenv("DATABASE_URL", dsn)
+		for _, args := range [][]string{nil, {"migrate"}} {
+			cfg, err := settings(args)
+			if err != nil || cfg.dsn != dsn {
+				t.Fatal("Peat URL not used", err)
+			}
+		}
+	})
 	for _, tt := range []struct{ name, value string }{
 		{"APP_ENV", "production"}, {"BASE_URL", "http://localhost"}, {"AUTH_PROVIDER", "development"},
 		{"NOTIFICATION_PROVIDER", "development"}, {"DATABASE_DRIVER", "sqlite"}, {"DATABASE_DSN", ""},

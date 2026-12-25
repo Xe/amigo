@@ -131,7 +131,7 @@ func TestFamilyInvitations(t *testing.T) {
 	}
 	guest.visit("/join/"+token[1], nil)
 	guest.visit("/join", url.Values{"token": {token[1]}})
-	owner.visit(group, url.Values{"action": {"event"}, "name": {"Holiday"}, "delivery": {"in-person"}, "date": {"2026-12-24"}, "zone": {"America/Toronto"}, "budget": {"50"}})
+	owner.visit(group, url.Values{"action": {"event"}, "name": {"Holiday"}, "delivery": {"in-person"}, "date": {"2026-12-24"}, "zone": {"America/Toronto"}})
 	var event core.Event
 	if err := db.First(&event).Error; err != nil {
 		t.Fatal(err)

@@ -24,7 +24,7 @@ type Event struct {
 	ID, GroupID, Name, Description, Zone, Delivery, Status string
 	Date                                                   string `gorm:"type:date"`
 	Deadline                                               string
-	BudgetCents, MinCents                                  *int64
+	MinCents                                               *int64
 }
 type Participant struct {
 	Event   *Event

@@ -46,8 +46,6 @@
 "event.description" = 'Description'
 "event.draft" = 'Draft'
 "event.empty" = 'No events yet.'
-"event.limit" = 'Suggested limit'
-"event.limit_cad" = 'Suggested limit (CAD)'
 "event.list" = 'Events and RSVP'
 "event.minimum" = 'Minimum (CAD)'
 "event.name" = 'Event name'
@@ -106,7 +104,6 @@
 "wish.create" = 'Request a gift'
 "wish.edit" = 'Edit request'
 "wish.notes" = 'Notes'
-"wish.over_budget" = 'Above the suggested limit'
 "wish.price" = 'Price (CAD)'
 "wish.product_link" = 'Product link'
 "wish.prompt" = "What's on your wishlist?"

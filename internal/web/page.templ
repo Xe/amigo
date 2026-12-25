@@ -142,10 +142,6 @@ templ listing(r *http.Request,b board) {
  <h3>{ b.Event.Name }</h3>
  <p class="row">@icon("M3 5h18v16H3zM3 10h18M8 3v4m8-4v4")
 { date(r,b.Event.Date) }</p>
- if b.Event.BudgetCents!=nil {
-  <div class="row">@icon("M3 3h8l10 10-8 8L3 11ZM7 7h1")
-  { core.T(r, "event.limit") } { money(r,b.Event.BudgetCents) }</div>
- }
  if !b.open() {
   <p class="badge mt-3">{ core.T(r, "event.archived") }</p>
  }
@@ -202,9 +198,6 @@ templ card(r *http.Request,b board,c registry.Card) {
  }
  if c.Wish.PriceCents!=nil {
   <p class="mt-1 text-sm">{ money(r,c.Wish.PriceCents) }</p>
-  if b.Event.BudgetCents!=nil && *c.Wish.PriceCents>*b.Event.BudgetCents {
-   <p class="meta">{ core.T(r, "wish.over_budget") }</p>
-  }
  }
  if c.Wish.URL!="" {
   <a class="link text-sm" href={ c.Wish.URL } rel="noreferrer nofollow noopener">{ core.T(r, "wish.view_product") }</a>
@@ -289,9 +282,6 @@ templ form(r *http.Request,b board,title,action string,in registry.Input,invalid
   <span role="alert">{ core.T(r, "error.price") }</span>
  }
  </label>
- if b.Event.BudgetCents!=nil {
-  <p class="meta">{ core.T(r, "event.limit") } { money(r,b.Event.BudgetCents) }</p>
- }
  <label>{ core.T(r, "wish.product_link") }
  <input type="url" name="url" value={ in.URL }/>
  if invalid["url"] {

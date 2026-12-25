@@ -50,9 +50,8 @@ func Seed(db *gorm.DB) error {
 		if err := tx.Model(&core.Group{}).Where("id = ?", "silva").Count(&count).Error; err != nil || count > 0 {
 			return err
 		}
-		budget := int64(5000)
 		g := core.Group{ID: "silva", Name: "Família Silva"}
-		e := core.Event{ID: "christmas", GroupID: g.ID, Name: "Christmas 2026", Zone: "America/Toronto", Date: "2026-12-24", Delivery: "in-person", Status: "open", BudgetCents: &budget}
+		e := core.Event{ID: "christmas", GroupID: g.ID, Name: "Christmas 2026", Zone: "America/Toronto", Date: "2026-12-24", Delivery: "in-person", Status: "open"}
 		if err := tx.Create(&g).Error; err != nil {
 			return err
 		}

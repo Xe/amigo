@@ -161,7 +161,6 @@ const groupHTML = `
 <label>{{t "event.date"}}<input required type="date" name="date"></label>
 <label>{{t "time.zone"}}<input required name="zone" value="America/Toronto"></label>
 <label>{{t "event.deadline"}}<input type="date" name="deadline"></label>
-<label>{{t "event.limit_cad"}}<input inputmode="decimal" name="budget"></label>
 <label>{{t "event.minimum"}}<input inputmode="decimal" name="minimum"></label>
 <label>{{t "event.delivery"}}<select name="delivery"><option value="in-person">{{t "delivery.in_person"}}</option><option value="mail">{{t "delivery.mail"}}</option></select></label>
 <button name="action" value="event">{{t "event.create_draft"}}</button></form></details>{{end}}`
@@ -194,14 +193,8 @@ func createEvent(tx *gorm.DB, g string, r *http.Request) error {
 		}
 	}
 	var err error
-	if e.BudgetCents, err = amount(r.FormValue("budget")); err != nil {
-		return err
-	}
 	if e.MinCents, err = amount(r.FormValue("minimum")); err != nil {
 		return err
-	}
-	if e.MinCents != nil && e.BudgetCents != nil && *e.MinCents > *e.BudgetCents {
-		return unavailable
 	}
 	return tx.Create(&e).Error
 }

@@ -29,19 +29,19 @@ func (s *server) start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		s.page(w, r, core.T(r, "Sign in", "Entrar"), `
+		s.page(w, r, core.T(r, "auth.sign_in"), `
  <form method="post" action="/auth/start">{{template "csrf"}}<input type="hidden" name="join" value="{{.Join}}">
- <label>{{t "Country" "País"}}<select name="country"><option value="+1">Canada +1</option><option value="+55">Brasil +55</option></select></label>
- <label>{{t "Phone" "Telefone"}}<input type="tel" required autocomplete="tel" name="phone" placeholder="613 555 0101"></label>
- <label>{{t "Display name for new accounts" "Nome para novas contas"}}<input name="name" maxlength="100" autocomplete="nickname"></label>
- <button class="btn">{{t "Send code" "Enviar código"}}</button></form>
- <p>{{t "Local demo numbers" "Números de demonstração local"}}</p>
+ <label>{{t "auth.country"}}<select name="country"><option value="+1">Canada +1</option><option value="+55">Brasil +55</option></select></label>
+ <label>{{t "auth.phone"}}<input type="tel" required autocomplete="tel" name="phone" placeholder="613 555 0101"></label>
+ <label>{{t "account.display_name"}}<input name="name" maxlength="100" autocomplete="nickname"></label>
+ <button class="btn">{{t "auth.send_code"}}</button></form>
+ <p>{{t "auth.demo_numbers"}}</p>
  <ul><li>Xe +1 613 555 0101</li><li>Marina +1 613 555 0102</li><li>Lucas +1 613 555 0103</li></ul>`, data{"Join": r.URL.Query().Get("join")})
 		return
 	}
 	n := normalize(r.FormValue("country"), r.FormValue("phone"))
 	if !s.otp.Start(n, remoteIP(r)) {
-		http.Error(w, core.T(r, "Check your number and retry in a minute.", "Confira seu número e tente em um minuto."), 400)
+		http.Error(w, core.T(r, "auth.retry"), 400)
 		return
 	}
 	st := s.store()
@@ -71,12 +71,12 @@ func (s *server) verify(w http.ResponseWriter, r *http.Request) {
 		if net.ParseIP(remoteIP(r)).IsLoopback() {
 			code = s.inbox.read(phone)
 		}
-		s.page(w, r, core.T(r, "Verify your number", "Verifique seu número"), `
+		s.page(w, r, core.T(r, "auth.verify"), `
  <form method="post" action="/auth/verify">{{template "csrf"}}
- <label>{{t "Six-digit code" "Código de seis dígitos"}}<input required name="code" pattern="[0-9]{6}" autocomplete="one-time-code" inputmode="numeric"></label>
- <button class="btn">{{t "Sign in" "Entrar"}}</button></form>
- {{if .Code}}<details><summary>{{t "Development inbox" "Caixa de entrada de desenvolvimento"}}</summary><code>{{.Code}}</code></details>{{end}}
- <a href="/auth/start">{{t "Request another code" "Solicitar outro código"}}</a>`, data{"Code": code})
+ <label>{{t "auth.code"}}<input required name="code" pattern="[0-9]{6}" autocomplete="one-time-code" inputmode="numeric"></label>
+ <button class="btn">{{t "auth.sign_in"}}</button></form>
+ {{if .Code}}<details><summary>{{t "auth.inbox"}}</summary><code>{{.Code}}</code></details>{{end}}
+ <a href="/auth/start">{{t "auth.resend"}}</a>`, data{"Code": code})
 		return
 	}
 	if !s.otp.Verify(phone, remoteIP(r), r.FormValue("code")) {
@@ -90,7 +90,7 @@ func (s *server) verify(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if name == "" {
-			name = core.T(r, "Family member", "Familiar")
+			name = core.T(r, "group.family_member")
 		}
 		if len([]rune(name)) > 100 {
 			return unavailable

@@ -47,3 +47,24 @@ func TestUUIDv7(t *testing.T) {
 		t.Fatalf("invalid UUIDv7 %q", id)
 	}
 }
+
+func TestCatalog(t *testing.T) {
+	for _, tt := range []struct{ name, lang, want string }{
+		{"English", "en-CA", "Gift title|1 comment|2 comments"},
+		{"Portuguese", "pt-BR", "Nome do presente|1 comentário|2 comentários"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a := App{Mux: http.NewServeMux()}
+			a.Mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+				w.Write([]byte(T(r, "wish.title") + "|" + Count(r, "comment.count", 1) + "|" + Count(r, "comment.count", 2)))
+			})
+			w := httptest.NewRecorder()
+			r := httptest.NewRequest("GET", "/", nil)
+			r.Header.Set("Accept-Language", tt.lang)
+			a.Handler().ServeHTTP(w, r)
+			if got := w.Body.String(); got != tt.want {
+				t.Fatalf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

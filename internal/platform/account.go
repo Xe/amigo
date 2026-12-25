@@ -40,18 +40,18 @@ func (s *server) account(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		s.page(w, r, core.T(r, "Account", "Conta"), `
- <form method="post">{{template "csrf"}}<label>{{t "Name" "Nome"}}<input name="name" maxlength="100" required value="{{.Name}}"></label>
- <label>{{t "Time zone" "Fuso horário"}}<input name="zone" required value="{{.Zone}}"></label>
- <button class="btn" name="action" value="save">{{t "Save" "Salvar"}}</button></form>
+		s.page(w, r, core.T(r, "account.title"), `
+ <form method="post">{{template "csrf"}}<label>{{t "account.name"}}<input name="name" maxlength="100" required value="{{.Name}}"></label>
+ <label>{{t "time.zone"}}<input name="zone" required value="{{.Zone}}"></label>
+ <button class="btn" name="action" value="save">{{t "action.save"}}</button></form>
  <form method="post">{{template "csrf"}}
- <button name="action" value="revoke">{{t "Sign out other sessions" "Encerrar outras sessões"}}</button>
- <button name="action" value="export">{{t "Export my data" "Exportar meus dados"}}</button></form>
- <form method="post" action="/logout">{{template "csrf"}}<button>{{t "Sign out" "Sair"}}</button></form>
- <details><summary>{{t "Delete account" "Excluir conta"}}</summary>
+ <button name="action" value="revoke">{{t "account.end_sessions"}}</button>
+ <button name="action" value="export">{{t "account.export"}}</button></form>
+ <form method="post" action="/logout">{{template "csrf"}}<button>{{t "auth.sign_out"}}</button></form>
+ <details><summary>{{t "account.delete"}}</summary>
  <form method="post">{{template "csrf"}}
- <label><input required type="checkbox" name="confirm" value="yes">{{t "Erase my profile and requests permanently. Group owners must keep their account." "Apagar meu perfil e meus pedidos permanentemente. Proprietários de grupos precisam manter a conta."}}</label>
- <button name="action" value="delete">{{t "Delete account" "Excluir conta"}}</button></form></details>`, data{"Name": p.Name, "Zone": u.Zone})
+ <label><input required type="checkbox" name="confirm" value="yes">{{t "account.confirm_delete"}}</label>
+ <button name="action" value="delete">{{t "account.delete"}}</button></form></details>`, data{"Name": p.Name, "Zone": u.Zone})
 		return
 	}
 	var err error

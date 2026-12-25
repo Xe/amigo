@@ -27,7 +27,7 @@ func Register(a *core.App) {
 	a.Page = func(w http.ResponseWriter, r *http.Request, title string, body templ.Component) {
 		var b bytes.Buffer
 		if err := layout(r, title, body).Render(r.Context(), &b); err != nil {
-			http.Error(w, core.T(r, "Unable to load the page.", "Não foi possível carregar a página."), 500)
+			http.Error(w, core.T(r, "error.load"), 500)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -103,14 +103,14 @@ func load(s registry.Service, r *http.Request, id string) (board, error) {
 }
 
 func (h handler) fail(w http.ResponseWriter, r *http.Request, err error) {
-	code, msg := http.StatusInternalServerError, core.T(r, "Something went wrong. Please try again.", "Algo deu errado. Tente novamente.")
+	code, msg := http.StatusInternalServerError, core.T(r, "error.internal")
 	switch {
 	case errors.Is(err, registry.ErrDenied), errors.Is(err, gorm.ErrRecordNotFound):
-		code, msg = 403, core.T(r, "This item is unavailable. Check your group and RSVP.", "Item indisponível. Confira o grupo e sua confirmação.")
+		code, msg = 403, core.T(r, "error.unavailable")
 	case errors.Is(err, registry.ErrInvalid):
-		code, msg = 422, core.T(r, "Check your entry and try again.", "Confira os dados e tente novamente.")
+		code, msg = 422, core.T(r, "error.input")
 	case errors.Is(err, registry.ErrTaken):
-		code, msg = 409, core.T(r, "Already purchased", "Já comprado")
+		code, msg = 409, core.T(r, "purchase.taken")
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
@@ -133,14 +133,14 @@ func (h handler) list(mode string) http.HandlerFunc {
 		member := r.PathValue("member")
 		switch mode {
 		case "feed":
-			b.Title = core.T(r, "Family feed", "Feed da família")
+			b.Title = core.T(r, "feed.family")
 		case "wishlist":
 			if member == "" {
 				member = s.Viewer
 			}
-			b.Title = core.T(r, "My wishlist", "Minha lista")
+			b.Title = core.T(r, "wishlist.mine")
 			if member != s.Viewer {
-				b.Title = core.T(r, "Wishlist", "Lista de desejos")
+				b.Title = core.T(r, "wishlist.title")
 				for _, p := range b.Members {
 					if p.ID == member {
 						b.Title += " / " + p.Name
@@ -148,7 +148,7 @@ func (h handler) list(mode string) http.HandlerFunc {
 				}
 			}
 		case "purchases":
-			b.Title = core.T(r, "Gifts I bought", "Presentes que comprei")
+			b.Title = core.T(r, "purchase.mine")
 		}
 		b.Cards, b.More, err = s.List(b.Event.ID, mode, member, b.Page)
 		if err != nil {
@@ -172,7 +172,7 @@ func (h handler) detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.Mode = "detail"
-	b.Title = core.T(r, "Gift request", "Pedido de presente")
+	b.Title = core.T(r, "wish.request")
 	b.Cards = []registry.Card{c}
 	h.Page(w, r, b.Title, listing(r, b))
 }
@@ -181,7 +181,7 @@ func (h handler) editor(w http.ResponseWriter, r *http.Request) {
 	s := service(h.App, r)
 	id, event := r.PathValue("wish"), r.PathValue("event")
 	var in registry.Input
-	title := core.T(r, "Request a gift", "Pedir um presente")
+	title := core.T(r, "wish.create")
 	if id != "" {
 		c, err := s.Get(id)
 		if err != nil {
@@ -195,7 +195,7 @@ func (h handler) editor(w http.ResponseWriter, r *http.Request) {
 		v := c.Wish
 		event = v.EventID
 		in = registry.Input{Title: v.Title, Price: decimal(r, v.PriceCents), URL: v.URL, Notes: v.Notes, WishlistOnly: v.WishlistOnly}
-		title = core.T(r, "Edit request", "Editar pedido")
+		title = core.T(r, "wish.edit")
 	}
 	b, err := load(s, r, event)
 	if err != nil {
@@ -354,22 +354,12 @@ func nextTheme(r *http.Request) string {
 func themeLabel(r *http.Request) string {
 	switch nextTheme(r) {
 	case "light":
-		return core.T(r, "Use light theme", "Usar tema claro")
+		return core.T(r, "theme.light")
 	case "dark":
-		return core.T(r, "Use dark theme", "Usar tema escuro")
+		return core.T(r, "theme.dark")
 	default:
-		return core.T(r, "Use system theme", "Usar tema do sistema")
+		return core.T(r, "theme.system")
 	}
 }
-func memberCount(r *http.Request, n int) string {
-	if n == 1 {
-		return core.T(r, "1 participant", "1 participante")
-	}
-	return strconv.Itoa(n) + " " + core.T(r, "participants", "participantes")
-}
-func commentCount(r *http.Request, n int) string {
-	if n == 1 {
-		return core.T(r, "1 comment", "1 comentário")
-	}
-	return strconv.Itoa(n) + " " + core.T(r, "comments", "comentários")
-}
+func memberCount(r *http.Request, n int) string  { return core.Count(r, "event.participants", n) }
+func commentCount(r *http.Request, n int) string { return core.Count(r, "comment.count", n) }

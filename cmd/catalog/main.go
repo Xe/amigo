@@ -1,22 +1,19 @@
-// Command catalog extracts bilingual literals from Go and templ sources.
+// Command catalog maintains the same semantic IDs in both language files.
 package main
 
 import (
-	"bytes"
-	"crypto/sha256"
 	"fmt"
 	"github.com/pelletier/go-toml/v2"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
+	"sort"
 	"strings"
 )
 
 func main() {
-	const literal = `("(?:[^"\\]|\\.)*")`
-	re := regexp.MustCompile(`(?:core\.T\(\s*[^,]+,\s*|\{\{\s*t\s+)` + literal + `[,\s]+` + literal)
-	en, pt := map[string]string{}, map[string]string{}
+	keys := map[string]bool{}
+	re := regexp.MustCompile(`(?:core\.(T|Count)\(r,\s*|\{\{t\s+)"([a-z_]+\.[a-z_]+)"`)
 	err := filepath.Walk("internal", func(path string, info os.FileInfo, e error) error {
 		if e != nil {
 			return e
@@ -29,40 +26,71 @@ func main() {
 			return e
 		}
 		for _, m := range re.FindAllStringSubmatch(string(data), -1) {
-			a, e := strconv.Unquote(m[1])
-			if e != nil {
-				return e
-			}
-			b, e := strconv.Unquote(m[2])
-			if e != nil {
-				return e
-			}
-			if a == "" || b == "" {
-				return fmt.Errorf("empty message in %s", path)
-			}
-			id := fmt.Sprintf("m%x", sha256.Sum256([]byte(a+"\x00"+b)))[:17]
-			en[id] = a
-			pt[id] = b
+			keys[m[2]] = m[1] == "Count"
 		}
 		return nil
 	})
 	if err != nil {
 		panic(err)
 	}
-	for lang, msg := range map[string]map[string]string{"en-CA": en, "pt-BR": pt} {
+	var ids []string
+	for id := range keys {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	if len(os.Args) > 1 && os.Args[1] == "extract" {
+		for _, id := range ids {
+			fmt.Println(id)
+		}
+		return
+	}
+	merge := len(os.Args) > 1 && os.Args[1] == "merge"
+	for _, lang := range []string{"en-CA", "pt-BR"} {
 		path := "internal/core/active." + lang + ".toml"
-		data, e := toml.Marshal(msg)
+		data, e := os.ReadFile(path)
 		if e != nil {
 			panic(e)
 		}
-		if len(os.Args) > 1 && os.Args[1] == "check" {
-			old, e := os.ReadFile(path)
-			if e != nil || !bytes.Equal(old, data) {
-				panic("stale " + path)
+		var messages map[string]any
+		if err := toml.Unmarshal(data, &messages); err != nil {
+			panic(err)
+		}
+		for _, id := range ids {
+			value, ok := messages[id]
+			if !ok && merge {
+				if keys[id] {
+					messages[id] = map[string]string{"one": "", "other": ""}
+				} else {
+					messages[id] = ""
+				}
+				continue
 			}
-		} else if e = os.WriteFile(path, data, 0644); e != nil {
-			panic(e)
+			if keys[id] {
+				forms, _ := value.(map[string]any)
+				for _, form := range []string{"one", "other"} {
+					text, _ := forms[form].(string)
+					if !strings.Contains(text, "{{.Count}}") || strings.Contains(strings.ReplaceAll(text, "{{.Count}}", ""), "{{") {
+						panic(path + ": invalid plural " + id)
+					}
+				}
+			} else if text, _ := value.(string); strings.TrimSpace(text) == "" || strings.Contains(text, "{{") {
+				panic(path + ": missing or invalid " + id)
+			}
+		}
+		for id := range messages {
+			if _, ok := keys[id]; !ok {
+				panic(path + ": stale " + id)
+			}
+		}
+		if merge {
+			b, e := toml.Marshal(messages)
+			if e != nil {
+				panic(e)
+			}
+			if e = os.WriteFile(path, b, 0644); e != nil {
+				panic(e)
+			}
 		}
 	}
-	fmt.Println(len(en), "message pairs")
+	fmt.Println(len(keys), "message pairs")
 }

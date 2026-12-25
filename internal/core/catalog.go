@@ -1,9 +1,8 @@
 package core
 
 import (
-	"crypto/sha256"
 	"embed"
-	"fmt"
+
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -17,7 +16,4 @@ func init() {
 			panic(err)
 		}
 	}
-}
-func messageID(en, pt string) string {
-	return fmt.Sprintf("m%x", sha256.Sum256([]byte(en+"\x00"+pt)))[:17]
 }

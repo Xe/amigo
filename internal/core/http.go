@@ -30,17 +30,22 @@ func Theme(r *http.Request) string   { return current(r).theme }
 
 var bundle = i18n.NewBundle(language.MustParse("en-CA"))
 
-func T(r *http.Request, en, pt string) string {
-	s := current(r)
-	if s.local != nil {
-		if msg, e := s.local.Localize(&i18n.LocalizeConfig{MessageID: messageID(en, pt)}); e == nil {
-			return msg
-		}
+func T(r *http.Request, id string) string {
+	return translate(r, &i18n.LocalizeConfig{MessageID: id})
+}
+func Count(r *http.Request, id string, n int) string {
+	return translate(r, &i18n.LocalizeConfig{MessageID: id, PluralCount: n, TemplateData: map[string]int{"Count": n}})
+}
+func translate(r *http.Request, c *i18n.LocalizeConfig) string {
+	local := current(r).local
+	if local == nil {
+		local = i18n.NewLocalizer(bundle, "en-CA")
 	}
-	if s.locale == "pt-BR" {
-		return pt
+	msg, err := local.Localize(c)
+	if err != nil {
+		return c.MessageID
 	}
-	return en
+	return msg
 }
 
 var latency = promauto.NewHistogramVec(prometheus.HistogramOpts{Name: "amigo_http_seconds", Help: "Request latency by route"}, []string{"route"})

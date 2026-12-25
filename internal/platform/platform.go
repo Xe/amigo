@@ -108,7 +108,7 @@ func redirect(w http.ResponseWriter, r *http.Request, path string) {
 	http.Redirect(w, r, path, http.StatusSeeOther)
 }
 func deny(w http.ResponseWriter, r *http.Request) {
-	http.Error(w, core.T(r, "This action is unavailable. Go back and try again.", "Ação indisponível. Volte e tente novamente."), http.StatusForbidden)
+	http.Error(w, core.T(r, "error.forbidden"), http.StatusForbidden)
 }
 
 var unavailable = errors.New("unavailable")
@@ -116,7 +116,7 @@ var unavailable = errors.New("unavailable")
 type data map[string]any
 
 func (s *server) page(w http.ResponseWriter, r *http.Request, title, body string, d data) {
-	t := template.Must(template.New("page").Funcs(template.FuncMap{"t": func(en, pt string) string { return core.T(r, en, pt) }, "csrf": func() string { return core.CSRF(r) }}).Parse(`{{define "csrf"}}<input type="hidden" name="csrf" value="{{csrf}}">{{end}}<section class="box"><h1>{{.Title}}</h1>` + body + `</section>`))
+	t := template.Must(template.New("page").Funcs(template.FuncMap{"t": func(id string) string { return core.T(r, id) }, "csrf": func() string { return core.CSRF(r) }}).Parse(`{{define "csrf"}}<input type="hidden" name="csrf" value="{{csrf}}">{{end}}<section class="box"><h1>{{.Title}}</h1>` + body + `</section>`))
 	if d == nil {
 		d = data{}
 	}

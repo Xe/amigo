@@ -64,10 +64,10 @@ func (s *server) groups(w http.ResponseWriter, r *http.Request) {
 		deny(w, r)
 		return
 	}
-	s.page(w, r, core.T(r, "Your groups", "Seus grupos"), `
- {{range .Groups}}<p><a class="btn" href="/groups/{{.ID}}">{{.Name}}</a></p>{{else}}<p>{{t "Open a family invitation or create a group." "Abra um convite da família ou crie um grupo."}}</p>{{end}}
- <form method="post">{{template "csrf"}}<label>{{t "Group name" "Nome do grupo"}}<input name="name" required maxlength="100"></label>
- <button class="btn">{{t "Create group" "Criar grupo"}}</button></form>`, data{"Groups": groups})
+	s.page(w, r, core.T(r, "group.mine"), `
+ {{range .Groups}}<p><a class="btn" href="/groups/{{.ID}}">{{.Name}}</a></p>{{else}}<p>{{t "group.start"}}</p>{{end}}
+ <form method="post">{{template "csrf"}}<label>{{t "group.name"}}<input name="name" required maxlength="100"></label>
+ <button class="btn">{{t "group.create"}}</button></form>`, data{"Groups": groups})
 }
 
 type person struct{ ProfileID, Name, Status, Role string }
@@ -126,45 +126,45 @@ func (s *server) showGroup(w http.ResponseWriter, r *http.Request, link string) 
 }
 
 const groupHTML = `
-<a href="/groups">{{t "Your groups" "Seus grupos"}}</a>
+<a href="/groups">{{t "group.mine"}}</a>
 {{range .Events}}
 <article><h2>{{.Name}}</h2><p>{{.Description}}</p>
-<p>{{printf "%.10s" .Date}} ({{.Zone}}) {{if eq .Delivery "mail"}}{{t "By mail" "Pelo correio"}}{{else}}{{t "In person" "Presencial"}}{{end}}</p>
-{{if .Deadline}}<p>{{t "RSVP by" "Confirme até"}} {{.Deadline}}</p>{{end}}
+<p>{{printf "%.10s" .Date}} ({{.Zone}}) {{if eq .Delivery "mail"}}{{t "delivery.mail"}}{{else}}{{t "delivery.in_person"}}{{end}}</p>
+{{if .Deadline}}<p>{{t "rsvp.by"}} {{.Deadline}}</p>{{end}}
 {{if eq .Status "open"}}<form action="/events/{{.ID}}/rsvp" method="post">{{template "csrf"}}
-<label>{{t "Your response" "Sua resposta"}}<select name="rsvp"><option value="pending">{{t "Pending" "Pendente"}}</option><option value="accepted" {{if eq .RSVP "accepted"}}selected{{end}}>{{t "Going" "Vou"}}</option><option value="declined" {{if eq .RSVP "declined"}}selected{{end}}>{{t "Not going" "Não vou"}}</option></select></label>
-<button class="btn">{{t "Save response" "Salvar resposta"}}</button></form>
-{{else if eq .Status "cancelled"}}{{t "Cancelled" "Cancelado"}}{{else if eq .Status "archived"}}{{t "Archived" "Arquivado"}}{{else}}{{t "Draft" "Rascunho"}}{{end}}
-{{if and (eq .RSVP "accepted") (or (eq .Status "open") (eq .Status "archived"))}}<p><a class="btn" href="/groups/{{$.Group}}/events/{{.ID}}">{{t "View feed" "Ver mural"}}</a></p>{{end}}
-{{if $.Admin}}<p>{{t "Confirmed" "Presenças confirmadas"}} {{.Accepted}}</p>
+<label>{{t "rsvp.response"}}<select name="rsvp"><option value="pending">{{t "rsvp.pending"}}</option><option value="accepted" {{if eq .RSVP "accepted"}}selected{{end}}>{{t "rsvp.going"}}</option><option value="declined" {{if eq .RSVP "declined"}}selected{{end}}>{{t "rsvp.declined"}}</option></select></label>
+<button class="btn">{{t "rsvp.save"}}</button></form>
+{{else if eq .Status "cancelled"}}{{t "event.cancelled"}}{{else if eq .Status "archived"}}{{t "event.archived"}}{{else}}{{t "event.draft"}}{{end}}
+{{if and (eq .RSVP "accepted") (or (eq .Status "open") (eq .Status "archived"))}}<p><a class="btn" href="/groups/{{$.Group}}/events/{{.ID}}">{{t "feed.view"}}</a></p>{{end}}
+{{if $.Admin}}<p>{{t "rsvp.confirmed"}} {{.Accepted}}</p>
 {{if or (eq .Status "draft") (eq .Status "open")}}<form method="post">{{template "csrf"}}<input type="hidden" name="event" value="{{.ID}}">
-{{if eq .Status "draft"}}<button name="action" value="open">{{t "Open" "Abrir"}}</button>{{else}}<button name="action" value="archived">{{t "Archive" "Arquivar"}}</button>{{end}}
-<button name="action" value="cancelled">{{t "Cancel event" "Cancelar evento"}}</button></form>{{end}}{{end}}</article>
-{{else}}<p>{{t "No events yet." "Nenhum evento por enquanto."}}</p>{{end}}
+{{if eq .Status "draft"}}<button name="action" value="open">{{t "event.open"}}</button>{{else}}<button name="action" value="archived">{{t "event.archive"}}</button>{{end}}
+<button name="action" value="cancelled">{{t "event.cancel"}}</button></form>{{end}}{{end}}</article>
+{{else}}<p>{{t "event.empty"}}</p>{{end}}
 {{if .Admin}}
-<h2>{{t "Invitations" "Convites"}}</h2>
-{{if .Link}}<label>{{t "Copy this private link now" "Copie agora este link privado"}}<input readonly value="{{.Link}}"></label>
-<a href="https://wa.me/?text={{.Link}}">{{t "Share via WhatsApp" "Compartilhar pelo WhatsApp"}}</a>{{end}}
-<form method="post">{{template "csrf"}}<label><input type="checkbox" name="reusable" value="yes">{{t "Reusable with approval" "Reutilizável com aprovação"}}</label>
-<button name="action" value="invite">{{t "Create a 7-day invite" "Criar convite de 7 dias"}}</button></form>
-{{range .Invites}}<form method="post">{{template "csrf"}}<input type="hidden" name="invite" value="{{.ID}}">{{t "Expires" "Expira em"}} {{.ExpiresAt.Format "2006-01-02 15:04 MST"}} <button name="action" value="revoke">{{t "Revoke" "Revogar"}}</button></form>{{end}}
-<h2>{{t "Members" "Membros"}}</h2>
+<h2>{{t "group.invitations"}}</h2>
+{{if .Link}}<label>{{t "invite.copy"}}<input readonly value="{{.Link}}"></label>
+<a href="https://wa.me/?text={{.Link}}">{{t "invite.share"}}</a>{{end}}
+<form method="post">{{template "csrf"}}<label><input type="checkbox" name="reusable" value="yes">{{t "invite.reusable"}}</label>
+<button name="action" value="invite">{{t "invite.create"}}</button></form>
+{{range .Invites}}<form method="post">{{template "csrf"}}<input type="hidden" name="invite" value="{{.ID}}">{{t "invite.expires"}} {{.ExpiresAt.Format "2006-01-02 15:04 MST"}} <button name="action" value="revoke">{{t "invite.revoke"}}</button></form>{{end}}
+<h2>{{t "group.members"}}</h2>
 {{range .People}}<form method="post">{{template "csrf"}}<input type="hidden" name="profile" value="{{.ProfileID}}">{{.Name}}
-{{if eq .Role "owner"}}{{t "Owner" "Proprietário"}}{{else}}
-{{if eq .Status "pending"}}<button name="action" value="approve">{{t "Approve" "Aprovar"}}</button>
-{{else if $.Owner}}{{if eq .Role "admin"}}<button name="action" value="member">{{t "Remove admin role" "Remover função de administrador"}}</button>{{else}}<button name="action" value="admin">{{t "Make admin" "Tornar administrador"}}</button>{{end}}{{end}}
-{{if or $.Owner (eq .Role "member")}}<button name="action" value="remove">{{t "Remove" "Remover"}}</button>{{end}}{{end}}</form>{{end}}
-<details><summary>{{t "Create event" "Criar evento"}}</summary>
+{{if eq .Role "owner"}}{{t "group.owner"}}{{else}}
+{{if eq .Status "pending"}}<button name="action" value="approve">{{t "invite.approve"}}</button>
+{{else if $.Owner}}{{if eq .Role "admin"}}<button name="action" value="member">{{t "group.remove_admin"}}</button>{{else}}<button name="action" value="admin">{{t "group.make_admin"}}</button>{{end}}{{end}}
+{{if or $.Owner (eq .Role "member")}}<button name="action" value="remove">{{t "group.remove"}}</button>{{end}}{{end}}</form>{{end}}
+<details><summary>{{t "event.create"}}</summary>
 <form method="post">{{template "csrf"}}
-<label>{{t "Event name" "Nome do evento"}}<input required name="name"></label>
-<label>{{t "Description" "Descrição"}}<textarea name="description"></textarea></label>
-<label>{{t "Date" "Data"}}<input required type="date" name="date"></label>
-<label>{{t "Time zone" "Fuso horário"}}<input required name="zone" value="America/Toronto"></label>
-<label>{{t "RSVP deadline" "Prazo para confirmar presença"}}<input type="date" name="deadline"></label>
-<label>{{t "Suggested limit (CAD)" "Limite sugerido (CAD)"}}<input inputmode="decimal" name="budget"></label>
-<label>{{t "Minimum (CAD)" "Mínimo (CAD)"}}<input inputmode="decimal" name="minimum"></label>
-<label>{{t "Delivery" "Entrega"}}<select name="delivery"><option value="in-person">{{t "In person" "Presencial"}}</option><option value="mail">{{t "By mail" "Pelo correio"}}</option></select></label>
-<button name="action" value="event">{{t "Create draft" "Criar rascunho"}}</button></form></details>{{end}}`
+<label>{{t "event.name"}}<input required name="name"></label>
+<label>{{t "event.description"}}<textarea name="description"></textarea></label>
+<label>{{t "event.date"}}<input required type="date" name="date"></label>
+<label>{{t "time.zone"}}<input required name="zone" value="America/Toronto"></label>
+<label>{{t "event.deadline"}}<input type="date" name="deadline"></label>
+<label>{{t "event.limit_cad"}}<input inputmode="decimal" name="budget"></label>
+<label>{{t "event.minimum"}}<input inputmode="decimal" name="minimum"></label>
+<label>{{t "event.delivery"}}<select name="delivery"><option value="in-person">{{t "delivery.in_person"}}</option><option value="mail">{{t "delivery.mail"}}</option></select></label>
+<button name="action" value="event">{{t "event.create_draft"}}</button></form></details>{{end}}`
 
 var decimal = regexp.MustCompile(`^[0-9]+([.,][0-9]{1,2})?$`)
 
@@ -271,7 +271,7 @@ func (s *server) manage(w http.ResponseWriter, r *http.Request) {
 func (s *server) join(w http.ResponseWriter, r *http.Request) {
 	p := core.Viewer(r)
 	if r.Method == "GET" {
-		s.page(w, r, core.T(r, "Family invitation", "Convite da família"), `{{if .Signed}}<form action="/join" method="post">{{template "csrf"}}<input type="hidden" name="token" value="{{.Token}}"><button class="btn">{{t "Accept invitation" "Aceitar convite"}}</button></form>{{else}}<a class="btn" href="/auth/start?join={{.Token}}">{{t "Sign in to join" "Entrar para participar"}}</a>{{end}}`, data{"Token": r.PathValue("token"), "Signed": p.ID != ""})
+		s.page(w, r, core.T(r, "invite.family"), `{{if .Signed}}<form action="/join" method="post">{{template "csrf"}}<input type="hidden" name="token" value="{{.Token}}"><button class="btn">{{t "invite.accept"}}</button></form>{{else}}<a class="btn" href="/auth/start?join={{.Token}}">{{t "invite.sign_in"}}</a>{{end}}`, data{"Token": r.PathValue("token"), "Signed": p.ID != ""})
 		return
 	}
 	if p.ID == "" {
@@ -300,7 +300,7 @@ func (s *server) join(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if member(s.DB, inv.GroupID, p.ID).Status != "active" {
-		s.page(w, r, core.T(r, "Waiting for approval", "Aguardando aprovação"), `<a href="/groups">{{t "Your groups" "Seus grupos"}}</a>`, nil)
+		s.page(w, r, core.T(r, "invite.awaiting_approval"), `<a href="/groups">{{t "group.mine"}}</a>`, nil)
 		return
 	}
 	redirect(w, r, "/groups/"+inv.GroupID)

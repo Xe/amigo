@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 210">
+<defs>
+<g id="pine"><path d="M-3 0v-48h6V0" fill="#68473a"/><path d="M0-134l-23 56 9-2-20 42 14-4-23 37Q0 4 43-5L20-42l14 4-20-42 9 2Z" fill="currentColor"/><path d="M0-134l-20 47 18-11 15 6ZM-14-80l-13 29 21-14 24 6ZM-20-42l-15 25 28-13 30 9Z" fill="#f6fbfa"/></g>
+<g id="home"><path fill="#884237" d="M-56 0v-61h96V0"/><path fill="#b85540" d="M-5 0v-59l32-37 32 37V0"/><path fill="#354b48" d="M-80-55l40-46h69L-6-55Z"/><path fill="#fff" d="M-84-56l43-51h73l38 48-6 5-36-39-32 38Z"/><path fill="#59382e" d="M16 0v-36h20V0M-39-98v-23h13v23"/><path fill="#ffda89" d="M-46-43h12v19h-12zm22 0h12v19h-12zm44-23h14v16H20z"/><path stroke="white" stroke-width="6" d="M-42-121h19M10-36h31"/></g>
+<pattern id="snow" width="127" height="90" patternUnits="userSpaceOnUse"><g fill="white"><circle r="3" cx="28" cy="20"/><circle r="2" cx="69" cy="66"/><circle r="1.5" cx="99" cy="33"/><circle r="2" cx="9" cy="59"/></g></pattern>
+</defs>
+<path fill="#d8eee9" d="M0 0h1100v210H0z"/><circle cx="789" cy="85" r="54" fill="#ffbd81"/>
+<path fill="#abcfc9" d="M420 174L638 60l74 51 55-24 64 36 132-87 140 92v82H420Z"/>
+<path fill="#f5faf8" d="M562 100l76-40 46 32-41-12-12 10-14-9zm316-8 85-56 77 51-67-27-13 14-22-6z"/>
+<path fill="#7db2a8" d="M420 186Q580 70 795 141T1100 75V210H420Z"/>
+<path fill="#eff9f8" d="M0 155Q190 200 492 156T1100 174v36H0Z"/>
+<g color="#458678"><use href="#pine" transform="translate(576 155) scale(.53)"/><use href="#pine" transform="translate(618 150) scale(.76)"/><use href="#pine" transform="translate(904 174) scale(.9)"/><use href="#pine" transform="translate(985 152) scale(1.1)"/></g>
+<use href="#home" transform="translate(705 161) scale(.62)"/><use href="#home" transform="translate(850 181) scale(.96)"/>
+<path fill="#fff" d="M0 188Q325 155 583 179T1100 135V210H0Z"/>
+<path fill="#cde7e4" d="M608 210Q792 188 867 180Q795 194 765 210"/>
+<g color="#19574d"><use href="#pine" transform="translate(534 196) scale(1.04)"/><use href="#pine" transform="translate(936 198) scale(.72)"/><use href="#pine" transform="translate(1045 211) scale(1.53)"/><use href="#pine" transform="translate(1100 217) scale(1.08)"/></g><path fill="url(#snow)" d="M0 0h1100v210H0Z"/>
+</svg>

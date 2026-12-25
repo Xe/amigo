@@ -1,0 +1,314 @@
+package web
+
+import (
+ "net/http"
+ "strconv"
+ "github.com/Xe/amigo/internal/core"
+ "github.com/Xe/amigo/internal/registry"
+)
+
+templ csrf(r *http.Request) {
+ <input type="hidden" name="csrf" value={ core.CSRF(r) }/>
+}
+
+templ avatar(id, name string) {
+ if avatarURL(id)!="" {
+  <img class="avatar" alt="" src={ avatarURL(id) }/>
+ } else {
+  <span class="avatar" aria-hidden="true">{ initial(name) }</span>
+ }
+}
+
+templ icon(path string) {
+ <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d={ path }/></svg>
+}
+
+templ layout(r *http.Request,title string,body templ.Component) {
+ <!DOCTYPE html>
+ <html lang={ core.Locale(r) } dir="ltr" data-theme={ core.Theme(r) }>
+ <head>
+ <meta charset="utf-8"/>
+ <meta name="viewport" content="width=device-width, initial-scale=1"/>
+ <title>{ title } | Amigo</title>
+ <link rel="stylesheet" href="/assets/app.css"/>
+ </head>
+ <body>
+ <header><nav class="top">
+ <a class="brand mr-auto" href="/">@icon("M4 10v11h16V10M2 6h20v5H2zM12 6v15M12 6C4 7 4 0 8 1Q11 1 12 6C20 7 20 0 16 1Q13 1 12 6")
+Amigo</a>
+ if core.Viewer(r).ID!="" {
+  <div class="links flex items-center gap-4 text-center">
+  <a class={ templ.KV("active",r.Pattern=="GET /groups/{group}/events/{event}") } href={ feedURL(r) }>
+  @icon("M3 10l9-8 9 8v11h-6v-7H9v7H3Z")
+Feed
+  </a>
+  <a class={ templ.KV("active",r.URL.Path=="/wishlist") } href={ "/wishlist?event="+eventID(r) }>
+  @icon("M12 21 3 12C-2 4 8 0 12 7 16 0 26 4 21 12Z")
+{ core.T(r,"My wishlist","Minha lista") }
+  </a>
+  <a class={ templ.KV("active",r.URL.Path=="/purchases") } href={ "/purchases?event="+eventID(r) }>{ core.T(r,"Gifts I bought","Presentes que comprei") }</a>
+  </div>
+ }
+ <form class="flex items-center gap-3 ml-auto" method="post" action="/preferences">
+ @csrf(r)
+ <input type="hidden" name="next" value={ r.URL.RequestURI() }/>
+ if core.Locale(r)=="pt-BR" {
+  <button name="locale" value="en-CA" lang="en-CA">EN-CA</button>
+ } else {
+  <button name="locale" value="pt-BR" lang="pt-BR">PT-BR</button>
+ }
+ <button name="theme" value={ nextTheme(r) } aria-label={ themeLabel(r) } title={ themeLabel(r) }>
+  if nextTheme(r)=="dark" {
+  @icon("M20 15A9 9 0 0 1 9 3a9.5 9.5 0 1 0 11 12Z")
+  } else if nextTheme(r)=="light" {
+  @icon("M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2")
+  } else {
+  @icon("M2 4h20v13H2zM12 17v4m-5 0h10")
+  }
+ </button>
+ </form>
+ if core.Viewer(r).ID!="" {
+ <a href="/account" aria-label={ core.T(r,"Account","Conta") }>@avatar(core.Viewer(r).ID,core.Viewer(r).Name)</a>
+ }
+ </nav></header>
+ <main class={ templ.KV("platform", !isRegistry(r)) }>@body</main>
+ if core.Viewer(r).ID!="" {
+  <footer class="flex gap-6 justify-center mt-8">
+   <a class="link" href="/groups">{ core.T(r,"Groups","Grupos") }</a>
+   <a class="link" href="/account">{ core.T(r,"Account","Conta") }</a>
+  </footer>
+ }
+ </body></html>
+}
+
+templ problem(r *http.Request,msg string) {
+ <div class="editor box">
+ <p role="alert">{ msg }</p>
+ <a class="btn mt-4" href="/">{ core.T(r,"Home","Início") }</a>
+ </div>
+}
+
+templ listing(r *http.Request,b board) {
+ <section class="hero">
+ <h1>{ b.Group.Name }</h1>
+ <div class="flex gap-2 items-center text-sm font-medium mt-2">
+ @icon("M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3")
+ { core.T(r,"Private group","Grupo privado") } · { memberCount(r,len(b.Members)) }
+ </div>
+ </section>
+ <div class="grid gap-6 md:grid-cols-[minmax(0,1fr)_32%] items-start mt-6">
+ <div class="space-y-4 min-w-0">
+ <div class="flex items-center justify-between gap-2">
+ <h2>{ b.Title }</h2>
+ if b.Mode=="feed" {
+  <span class="meta">{ core.T(r,"Newest first","Mais recentes") }</span>
+ } else {
+  <a class="link" href={ b.feed() }>Feed</a>
+ }
+ </div>
+ if b.open() && (b.Mode=="feed" || (b.Mode=="wishlist" && r.PathValue("member")=="")) {
+  <div class="box flex items-center gap-3">
+  @avatar(core.Viewer(r).ID,core.Viewer(r).Name)
+  <span class="grow hint">{ core.T(r,"What's on your wishlist?","O que você gostaria de ganhar?") }</span>
+  <a class="btn" href={ "/events/"+b.Event.ID+"/wishes/new" }>@icon("M12 4v16M4 12h16")
+{ core.T(r,"Request","Pedir") }</a>
+  </div>
+ }
+ if len(b.Cards)==0 {
+  <p class="box">
+  if b.Mode=="purchases" {
+   { core.T(r,"You haven't marked any gifts as purchased.","Você ainda não marcou nenhum presente como comprado.") }
+  } else {
+   { core.T(r,"No requests yet.","Ainda não há pedidos.") }
+  }
+  </p>
+ }
+ for _,c:=range b.Cards {
+  @card(r,b,c)
+ }
+ if b.More || b.Page>1 {
+  <nav class="flex gap-4">
+  if b.Page>1 {
+   <a class="action" rel="prev" href={ pageURL(r,b.Page-1) }>{ core.T(r,"Previous","Anterior") }</a>
+  }
+  if b.More {
+   <a class="action" rel="next" href={ pageURL(r,b.Page+1) }>{ core.T(r,"Next","Próxima") }</a>
+  }
+  </nav>
+ }
+ </div>
+ <aside class="space-y-4">
+ <div class="box">
+ <h3>{ b.Event.Name }</h3>
+ <p class="row">@icon("M3 5h18v16H3zM3 10h18M8 3v4m8-4v4")
+{ date(r,b.Event.Date) }</p>
+ if b.Event.BudgetCents!=nil {
+  <div class="row">@icon("M3 3h8l10 10-8 8L3 11ZM7 7h1")
+  { core.T(r,"Suggested limit","Limite sugerido") } { money(r,b.Event.BudgetCents) }</div>
+ }
+ if !b.open() {
+  <p class="badge mt-3">{ core.T(r,"Archived","Arquivado") }</p>
+ }
+ <p class="mt-3 whitespace-pre-wrap">{ b.Event.Description }</p>
+ <a class="link row" href={ "/groups/"+b.Group.ID }>{ core.T(r,"Events and RSVP","Eventos e confirmação") }</a>
+ </div>
+ <div class="box">
+ <h3>{ core.T(r,"Wishlists","Listas de desejos") }</h3>
+ for _,p:=range b.Members {
+  <a class="row" href={ "/events/"+b.Event.ID+"/members/"+p.ID+"/wishlist" }>
+  @avatar(p.ID,p.Name)
+{ p.Name }
+  </a>
+ }
+ </div>
+ </aside>
+ </div>
+}
+
+templ changeForm(r *http.Request,c registry.Card,action,label string) {
+ <form action={ "/wishes/"+c.Wish.ID+"/"+action } method="post">
+ @csrf(r)
+ <input type="hidden" name="event" value={ c.Wish.EventID }/>
+ if action=="undo" {
+  <input type="hidden" name="purchase_id" value={ c.PurchaseID }/>
+ }
+ <button class="action">{ label }</button>
+ </form>
+}
+
+templ card(r *http.Request,b board,c registry.Card) {
+ <article class="box" id={ "wish-"+c.Wish.ID }>
+ <div class="flex items-center gap-3">
+ @avatar(c.Wish.OwnerID,c.Owner)
+ <div><b>{ c.Owner }</b><div class="meta">{ timestamp(r,c.Wish.CreatedAt) }</div></div>
+ <span class="badge ml-auto">
+ if c.Wish.WishlistOnly {
+  { core.T(r,"Wishlist only","Só na lista") }
+ } else {
+  { core.T(r,"Gift request","Pedido de presente") }
+ }
+ </span>
+ </div>
+ <p class="my-4 whitespace-pre-wrap">{ c.Wish.Notes }</p>
+ <div class="product flex items-center">
+ if illustration(c.Wish)!="" {
+  <img alt="" src={ illustration(c.Wish) }/>
+ }
+ <div class="p-4">
+ if c.Wish.WithdrawnAt==nil {
+  <a class="font-bold" href={ "/wishes/"+c.Wish.ID }>{ c.Wish.Title }</a>
+ } else {
+  <b>{ c.Wish.Title }</b>
+ }
+ if c.Wish.PriceCents!=nil {
+  <p class="mt-1 text-sm">{ money(r,c.Wish.PriceCents) }</p>
+  if b.Event.BudgetCents!=nil && *c.Wish.PriceCents>*b.Event.BudgetCents {
+   <p class="meta">{ core.T(r,"Above the suggested limit","Acima do limite sugerido") }</p>
+  }
+ }
+ if c.Wish.URL!="" {
+  <a class="link text-sm" href={ c.Wish.URL } rel="noreferrer nofollow noopener">{ core.T(r,"View product","Ver produto") }</a>
+ }
+ </div></div>
+ if c.Mine {
+  if b.open() {
+   <div class="flex gap-2 mt-4">
+   <a class="action" href={ "/wishes/"+c.Wish.ID+"/edit" }>{ core.T(r,"Edit","Editar") }</a>
+   @changeForm(r,c,"withdraw",core.T(r,"Withdraw","Retirar"))
+   </div>
+  }
+ } else {
+  if c.Alert=="edited" {
+   <p class="badge mt-4">{ core.T(r,"The request has changed.","O pedido foi alterado.") }</p>
+  } else if c.Wish.WithdrawnAt!=nil {
+   <p class="badge mt-4">{ core.T(r,"Request withdrawn","Pedido retirado") }</p>
+  }
+  <div class="flex items-center gap-3 mt-4 text-sm">
+  switch c.State {
+   case "available":
+    if b.open() {
+     @changeForm(r,c,"purchase",core.T(r,"Mark as purchased","Marcar como comprado"))
+    }
+   case "bought":
+    <b>{ core.T(r,"You bought this","Você comprou este presente") }</b>
+    if b.open() {
+     @changeForm(r,c,"undo",core.T(r,"Undo","Desfazer"))
+    }
+   case "taken":
+    <b>{ core.T(r,"Already purchased","Já comprado") }</b>
+  }
+  </div>
+  <p class="meta mt-1">{ core.T(r,"The requester can't see purchase updates.","Quem fez o pedido não vê as atualizações de compra.") }</p>
+ }
+ if !c.Wish.WishlistOnly && c.Wish.WithdrawnAt==nil {
+  <div class="flex gap-4 mt-4 items-start flex-wrap">
+  <form method="post" action={ "/wishes/"+c.Wish.ID+"/heart" }>
+  @csrf(r)
+  <button class="flex gap-2 items-center min-h-11" disabled?={ !b.open() } aria-label={ core.T(r,"Like","Curtir")+" ("+strconv.FormatInt(c.Hearts,10)+")" } aria-pressed={ strconv.FormatBool(c.Hearted) } name="set" value={ strconv.FormatBool(!c.Hearted) }>
+  @icon("M12 21 3 12C-2 4 8 0 12 7 16 0 26 4 21 12Z")
+{ strconv.FormatInt(c.Hearts,10) }
+  </button>
+  </form>
+  <details class="flex-1 min-w-0" open?={ b.Mode=="detail" } id={ "discussion-"+c.Wish.ID }>
+  <summary>{ commentCount(r,len(c.Comments)) }</summary>
+  for _,reply:=range c.Comments {
+   <p class="mt-3 text-sm whitespace-pre-wrap"><b>{ reply.Author }</b> { reply.Body }</p>
+   if reply.Mine && b.open() {
+    @changeForm(r,c,"comments/"+reply.ID+"/delete",core.T(r,"Remove comment","Remover comentário"))
+   }
+  }
+  if b.open() {
+   <form method="post" action={ "/wishes/"+c.Wish.ID+"/comments" }>
+   @csrf(r)
+   <label class="text-sm">{ core.T(r,"The requester can read comments.","Quem fez o pedido pode ler os comentários.") }
+   <textarea rows="2" required maxlength="2000" name="body" aria-label={ core.T(r,"Comment","Comentário") }></textarea></label>
+   <button class="btn">{ core.T(r,"Add comment","Comentar") }</button>
+   </form>
+  }
+  </details>
+  </div>
+ }
+ </article>
+}
+
+templ form(r *http.Request,b board,title,action string,in registry.Input,invalid map[string]bool) {
+ <div class="editor box">
+ <h1>{ title }</h1>
+ <p class="meta mt-1">{ b.Event.Name }</p>
+ <form method="post" action={ action }>
+ @csrf(r)
+ <label>{ core.T(r,"Gift title","Nome do presente") }
+ <input required name="title" value={ in.Title }/>
+ if invalid["title"] {
+  <span role="alert">{ core.T(r,"Enter a title of up to 200 characters.","Informe um título com até 200 caracteres.") }</span>
+ }
+ </label>
+ <label>{ core.T(r,"Price (CAD)","Preço (CAD)") }
+ <input inputmode="decimal" name="price" value={ in.Price }/>
+ if invalid["price"] {
+  <span role="alert">{ core.T(r,"Use a nonnegative price like 35.50.","Informe um preço não negativo como 35,50.") }</span>
+ }
+ </label>
+ if b.Event.BudgetCents!=nil {
+  <p class="meta">{ core.T(r,"Suggested limit","Limite sugerido") } { money(r,b.Event.BudgetCents) }</p>
+ }
+ <label>{ core.T(r,"Product link","Link do produto") }
+ <input type="url" name="url" value={ in.URL }/>
+ if invalid["url"] {
+  <span role="alert">{ core.T(r,"Use a full HTTP or HTTPS link.","Use um link HTTP ou HTTPS completo.") }</span>
+ }
+ </label>
+ <label>{ core.T(r,"Notes","Observações") }
+ <textarea name="notes" rows="4">{ in.Notes }</textarea>
+ if invalid["notes"] {
+  <span role="alert">{ core.T(r,"Use up to 5,000 characters.","Use até 5.000 caracteres.") }</span>
+ }
+ </label>
+ <label><input type="checkbox" name="wishlist_only" checked?={ in.WishlistOnly }/> { core.T(r,"Wishlist only","Só na lista") }</label>
+ <p class="meta">{ core.T(r,"This keeps the gift off the feed. Confirmed participants can still see it on your event wishlist.","O presente fica fora do feed. Participantes confirmados ainda podem vê-lo na sua lista do evento.") }</p>
+ <div class="mt-4 flex gap-4 items-center">
+ <button class="btn">{ core.T(r,"Save request","Salvar pedido") }</button>
+ <a class="link" href={ b.feed() }>{ core.T(r,"Cancel","Cancelar") }</a>
+ </div>
+ </form></div>
+}

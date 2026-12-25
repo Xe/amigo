@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 	"github.com/prometheus/client_golang/prometheus"
@@ -74,7 +75,7 @@ func (a *App) Handler() http.Handler {
 			}
 		}
 		if s.token == "" {
-			s.token = ID()
+			s.token = rand.Text()
 			http.SetCookie(w, &http.Cookie{Name: "csrf", Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
 		}
 		if a.Authenticate != nil {

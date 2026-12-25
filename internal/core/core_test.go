@@ -41,3 +41,9 @@ func TestMiddleware(t *testing.T) {
 		})
 	}
 }
+func TestUUIDv7(t *testing.T) {
+	id := ID()
+	if len(id) != 36 || id[14] != '7' || id == ID() {
+		t.Fatalf("invalid UUIDv7 %q", id)
+	}
+}

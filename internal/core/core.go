@@ -2,10 +2,10 @@ package core
 
 import (
 	"github.com/a-h/templ"
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"net/http"
 	"time"
+	"uuid"
 )
 
 type User struct{ ID, Locale, Theme, Zone, LastGroupID string }
@@ -79,7 +79,7 @@ type App struct {
 	Authenticate func(*http.Request) (User, Profile)
 }
 
-func ID() string { return uuid.NewString() }
+func ID() string { return uuid.NewV7().String() }
 
 type Outbox struct {
 	ID, BuyerID, PurchaseID, Kind string

@@ -84,3 +84,5 @@ input[type=checkbox],input[type=radio] {accent-color:var(--accent);width:20px;he
  h2 {font-size:25px}
  .top .links {order:2;width:100%;justify-content:space-around}
 }
+
+.box > a.btn {white-space:nowrap;flex-shrink:0}

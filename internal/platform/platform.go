@@ -84,7 +84,12 @@ type server struct {
 
 func Register(a *core.App) {
 	d := newInbox()
-	s := &server{a, []byte(rand.Text() + rand.Text()), d, d}
+	s := &server{App: a, key: []byte(rand.Text() + rand.Text()), otp: d, inbox: d}
+	s.register()
+}
+
+func (s *server) register() {
+	a := s.App
 	a.Authenticate = s.authenticate
 	for pattern, h := range map[string]http.HandlerFunc{
 		"GET /{$}": s.home, "GET /auth/start": s.start, "POST /auth/start": s.start,
@@ -125,7 +130,9 @@ func (s *server) page(w http.ResponseWriter, r *http.Request, title, body string
 
 // gormstore mutates MaxAge on load. Keep codecs local to each request.
 func (s *server) store() *gormstore.Store {
-	st := gormstore.NewOptions(s.DB, gormstore.Options{SkipCreateTable: true}, s.key)
+	encryption := sha256.Sum256(append([]byte("amigo/session/encryption/"), s.key...))
+	st := gormstore.NewOptions(s.DB, gormstore.Options{SkipCreateTable: true}, s.key, encryption[:])
+	st.SessionOpts.Secure = s.inbox == nil
 	st.SessionOpts.HttpOnly = true
 	st.SessionOpts.SameSite = http.SameSiteLaxMode
 	st.MaxAge(90 * 86400)

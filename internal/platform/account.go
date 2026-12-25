@@ -16,7 +16,7 @@ func (s *server) preferences(w http.ResponseWriter, r *http.Request) {
 		for _, v := range allowed {
 			if r.PostFormValue(field) == v {
 				updates[field] = v
-				http.SetCookie(w, &http.Cookie{Name: field, Value: v, HttpOnly: true, Path: "/", MaxAge: 365 * 86400, SameSite: http.SameSiteLaxMode})
+				http.SetCookie(w, &http.Cookie{Name: field, Value: v, HttpOnly: true, Secure: s.inbox == nil, Path: "/", MaxAge: 365 * 86400, SameSite: http.SameSiteLaxMode})
 			}
 		}
 	}

@@ -32,15 +32,16 @@ func TestNumbers(t *testing.T) {
 
 func TestOTP(t *testing.T) {
 	d := newInbox()
-	if !d.Start("a", "ip") || d.Start("a", "ip") {
+	sid, ok := d.Start(t.Context(), "a", "ip", "en-CA")
+	if _, again := d.Start(t.Context(), "a", "ip", "en-CA"); !ok || again {
 		t.Fatal("cooldown")
 	}
 	code := d.read("a")
-	if !d.Verify("a", "ip", code) || d.Verify("a", "ip", code) {
+	if !d.Verify(t.Context(), "a", "ip", sid, code) || d.Verify(t.Context(), "a", "ip", sid, code) {
 		t.Fatal("single use")
 	}
-	d.codes["a"] = challenge{sent: time.Now().Add(-6 * time.Minute), code: code}
-	if d.Verify("a", "ip", code) {
+	d.codes["a"] = challenge{sid: sid, sent: time.Now().Add(-6 * time.Minute), code: code}
+	if d.Verify(t.Context(), "a", "ip", sid, code) {
 		t.Fatal("expired")
 	}
 }
